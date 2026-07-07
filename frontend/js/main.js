@@ -19,8 +19,8 @@ const CONFIG = {
   // Get one (free, no credit card) at https://cloud.maptiler.com/account/keys/
   MAPTILER_KEY: window.__MAPTILER_KEY__ || '46Gb0gsD2goY285kBCh7',
 
-  // Map style (MapTiler dark theme — similar to Mapbox dark-v11)
-  MAP_STYLE_TEMPLATE: 'https://api.maptiler.com/maps/dataviz-dark/style.json?key=',
+  // Map style (MapTiler light theme with road labels)
+  MAP_STYLE_TEMPLATE: 'https://api.maptiler.com/maps/streets-v2/style.json?key=',
 
   // Terrain
   TERRAIN_EXAGGERATION: 1.5,
@@ -189,16 +189,46 @@ function interpolateValue(values, timestamps, t) {
 // ── Data Loading ───────────────────────────────────────────────────
 
 async function loadRaceData() {
-  // Priority: injected by Puppeteer → URL param → sample file
+  // Priority 1: injected by Puppeteer for video recording
   if (window.__RACE_DATA__) {
     console.log('[GhostRun] Using injected race data');
     return window.__RACE_DATA__;
   }
 
   const params = new URLSearchParams(window.location.search);
-  const dataUrl = params.get('data_url') || CONFIG.SAMPLE_DATA_URL;
+  const activityId = params.get('activity_id');
+  const athleteId = params.get('athlete_id');
+  const pace = params.get('pace') || '6:00 /km';
 
-  console.log(`[GhostRun] Fetching race data from: ${dataUrl}`);
+  // Priority 2: Real Strava Data from Picker
+  if (activityId && athleteId) {
+    console.log(`[GhostRun] Fetching real Strava activity: ${activityId}`);
+    
+    // 1. Fetch cleaned streams
+    const streamResp = await fetch(`/activities/${activityId}/streams?athlete_id=${athleteId}`);
+    if (!streamResp.ok) {
+      throw new Error(`Failed to load Strava streams: ${streamResp.status}`);
+    }
+    const streams = await streamResp.json();
+
+    // 2. Compile TripLayer payload using GhostEngine math
+    console.log(`[GhostRun] Compiling 3D race payload (Pace: ${pace})`);
+    const payloadResp = await fetch(`/race/payload`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ streams, target_pace: pace })
+    });
+    
+    if (!payloadResp.ok) {
+      throw new Error(`Failed to compile race payload: ${payloadResp.status}`);
+    }
+    
+    return payloadResp.json();
+  }
+
+  // Priority 3: Sample data file
+  const dataUrl = params.get('data_url') || CONFIG.SAMPLE_DATA_URL;
+  console.log(`[GhostRun] Fetching fallback sample data from: ${dataUrl}`);
   const resp = await fetch(dataUrl);
   if (!resp.ok) throw new Error(`Failed to load race data: ${resp.status}`);
   return resp.json();

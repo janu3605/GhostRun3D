@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>GhostRun 3D — Pick an Activity</title>
+  <meta name="description"
+        content="Browse your Strava activities and launch the 3D race visualizer." />
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet" />
+  <link href="css/picker.css" rel="stylesheet" />
+</head>
+
+<body>
+  <div class="picker-container">
+
+    <!-- ── Header ─────────────────────────────────────────── -->
+    <header class="picker-header">
+      <h1 class="picker-title">GhostRun <span class="picker-title-accent">3D</span></h1>
+      <p class="picker-subtitle">Select a Strava activity to visualize as a 3D race.</p>
+    </header>
+
+    <!-- ── Connect state (shown before OAuth) ─────────────── -->
+    <div id="connect-section" class="picker-section">
+      <a id="connect-btn" href="/auth/strava" class="strava-btn">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+          <path d="M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066m-7.008-5.599l2.836 5.598h4.172L10.463 0l-7 13.828h4.169"/>
+        </svg>
+        Connect with Strava
+      </a>
+    </div>
+
+    <!-- ── Pace input ─────────────────────────────────────── -->
+    <div id="pace-section" class="picker-section" style="display: none;">
+      <label class="pace-label" for="target-pace">Ghost Pace</label>
+      <div class="pace-input-row">
+        <input type="text" id="target-pace" class="pace-input"
+               value="6:00" placeholder="mm:ss" />
+        <span class="pace-unit">/km</span>
+      </div>
+      <p class="pace-hint">The pace ghost will run at this constant speed.</p>
+    </div>
+
+    <!-- ── Activity list ──────────────────────────────────── -->
+    <div id="activities-section" class="picker-section" style="display: none;">
+      <h2 class="section-heading">Recent Activities</h2>
+      <div id="activities-list" class="activities-list">
+        <!-- Populated by picker.js -->
+      </div>
+      <div id="loading-indicator" class="loading-indicator" style="display: none;">
+        <div class="spinner"></div>
+        <span>Loading activities...</span>
+      </div>
+      <p id="empty-msg" class="empty-msg" style="display: none;">
+        No activities found. Go for a run!
+      </p>
+    </div>
+
+  </div>
+
+  <script src="js/picker.js" defer></script>
+</body>
+</html>

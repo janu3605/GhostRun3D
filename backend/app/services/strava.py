@@ -92,6 +92,39 @@ async def exchange_token(code: str, settings: Settings | None = None) -> StravaT
     return StravaTokenResponse(**data)
 
 
+async def fetch_athlete_activities(
+    access_token: str,
+    per_page: int = 30,
+    page: int = 1,
+    settings: Settings | None = None,
+) -> list[dict]:
+    """
+    Fetch the authenticated athlete's recent activities.
+
+    Returns a list of lightweight activity summaries suitable for
+    a picker UI (id, name, type, distance, date, etc.).
+    """
+    s = settings or get_settings()
+    url = f"{s.strava_api_base}/athlete/activities"
+
+    params = {"per_page": per_page, "page": page}
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        resp = await client.get(url, params=params, headers=headers)
+
+    if resp.status_code != 200:
+        logger.error(
+            "Activity list fetch failed: %s %s",
+            resp.status_code, resp.text,
+        )
+        raise StravaAPIError(resp.status_code, resp.text)
+
+    activities = resp.json()
+    logger.info("Fetched %d activities (page %d)", len(activities), page)
+    return activities
+
+
 async def fetch_activity_streams(
     activity_id: int,
     access_token: str,

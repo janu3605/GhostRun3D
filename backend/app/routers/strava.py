@@ -28,6 +28,7 @@ from app.services.strava import (
     StreamDataError,
     build_authorization_url,
     exchange_token,
+    fetch_athlete_activities,
     fetch_activity_streams,
 )
 
@@ -100,7 +101,12 @@ async def strava_callback(
         token_resp.athlete.firstname,
         token_resp.athlete.lastname,
     )
-    return token_resp
+
+    # Redirect to the activity picker with the athlete ID
+    return RedirectResponse(
+        url=f"/picker.html?athlete_id={token_resp.athlete.id}",
+        status_code=302,
+    )
 
 
 # ── Activity streams ────────────────────────────────────────────────
@@ -155,3 +161,50 @@ async def get_activity_streams(
         ) from exc
 
     return streams
+
+
+# ── Activity list ───────────────────────────────────────────────────
+
+
+@router.get(
+    "/activities",
+    summary="List recent activities",
+    tags=["activities"],
+)
+async def list_activities(
+    athlete_id: int = Query(
+        ...,
+        description="Athlete ID whose stored token to use",
+    ),
+    per_page: int = Query(30, description="Activities per page"),
+    page: int = Query(1, description="Page number"),
+) -> list[dict]:
+    """
+    Return the authenticated athlete's recent activities.
+
+    Each item contains Strava summary fields: id, name, type,
+    distance, moving_time, start_date, etc.
+    """
+    token = _token_store.get(athlete_id)
+    if token is None:
+        raise HTTPException(
+            status_code=401,
+            detail=(
+                f"No stored token for athlete {athlete_id}. "
+                "Complete the OAuth flow first via GET /auth/strava."
+            ),
+        )
+
+    try:
+        activities = await fetch_athlete_activities(
+            access_token=token.access_token,
+            per_page=per_page,
+            page=page,
+        )
+    except StravaAPIError as exc:
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail=f"Strava API error: {exc.detail}",
+        ) from exc
+
+    return activities

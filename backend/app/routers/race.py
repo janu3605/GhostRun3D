@@ -16,7 +16,7 @@ import logging
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from app.models.ghost import RaceSnapshot, RaceTimeline
+from app.models.ghost import RacePayload, RaceSnapshot, RaceTimeline
 from app.models.strava import ActivityStreams
 from app.services.ghost_engine import build_ghost_engine
 
@@ -67,6 +67,12 @@ class SnapshotRequest(BaseModel):
         description="Seconds elapsed since activity start",
         ge=0.0,
     )
+
+
+class PayloadRequest(BaseModel):
+    """Input payload to compile the deck.gl TripsLayer format."""
+    streams: ActivityStreams
+    target_pace: str
 
 
 # ── Endpoints ───────────────────────────────────────────────────────
@@ -135,3 +141,59 @@ async def get_snapshot(req: SnapshotRequest) -> RaceSnapshot:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     return engine.get_positions(req.timestamp)
+
+
+@router.post(
+    "/payload",
+    summary="Generate payload for TripsLayer frontend",
+    response_model=RacePayload,
+)
+async def get_payload(req: PayloadRequest) -> RacePayload:
+    """
+    Transforms the streams and GhostEngine math directly into the
+    arrays expected by deck.gl TripsLayer (path, runner_timestamps,
+    ghost_timestamps, heartrates).
+    """
+    try:
+        engine = build_ghost_engine(req.streams, req.target_pace)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    s = req.streams
+    n = len(s.time)
+
+    # Format path for deck.gl: [lng, lat, altitude]
+    # Streams provide [lat, lng].
+    path = [
+        [s.latlng[i][1], s.latlng[i][0], s.altitude[i] or 0.0]
+        for i in range(n)
+    ]
+
+    # Calculate ghost timestamps based on ghost's constant speed
+    # ghost_times[i] = cumulative_distance_m[i] / ghost_speed_mps
+    import numpy as np
+    ghost_speed_mps = engine._ghost_speed_mps
+    ghost_times = (engine._runner_dist_m / ghost_speed_mps).tolist()
+
+    # Meta
+    runner_avg_pace_s = engine.timeline.runner_total_time_s / engine.timeline.total_distance_km
+    rm = int(runner_avg_pace_s) // 60
+    rs = int(runner_avg_pace_s) % 60
+
+    meta = {
+        "total_distance_m": engine.timeline.total_distance_m,
+        "total_distance_km": engine.timeline.total_distance_km,
+        "runner_total_time_s": engine.timeline.runner_total_time_s,
+        "ghost_total_time_s": engine.timeline.ghost_total_time_s,
+        "race_duration_s": engine.timeline.race_duration_s,
+        "target_pace": engine.timeline.target_pace_str,
+        "runner_avg_pace": f"{rm}:{rs:02d} /km"
+    }
+
+    return RacePayload(
+        meta=meta,
+        path=path,
+        runner_timestamps=s.time,
+        ghost_timestamps=ghost_times,
+        heartrates=s.heartrate
+    )

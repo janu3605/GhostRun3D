@@ -87,15 +87,32 @@ class RaceTimeline(BaseModel):
     race_duration_s: float = Field(
         ...,
         description=(
-            "Duration of the full race animation — whichever entity "
-            "finishes last (seconds)"
+            "Maximum of runner and ghost times (when the race truly ends)"
         ),
     )
     target_pace_str: str = Field(
         ...,
-        description="Human-readable target pace, e.g. '5:30 /km'",
+        description="E.g., '5:30 /km'",
     )
-    runner_avg_pace_str: str = Field(
-        ...,
-        description="Runner's actual average pace, e.g. '5:45 /km'",
+
+
+class RacePayload(BaseModel):
+    """
+    Full payload for the 3D Canvas Renderer (Phase 3).
+    
+    This matches the structure of `sample-race.json` and provides the exact
+    arrays needed by deck.gl TripsLayer for WebGL rendering.
+    """
+    meta: dict = Field(..., description="Race metadata (distance, pace, duration)")
+    path: list[list[float]] = Field(
+        ..., description="Array of [lng, lat, altitude] points along the route"
+    )
+    runner_timestamps: list[float] = Field(
+        ..., description="Seconds since start when the runner reached each path point"
+    )
+    ghost_timestamps: list[float] = Field(
+        ..., description="Seconds since start when the ghost reached each path point"
+    )
+    heartrates: list[int | None] = Field(
+        ..., description="Runner's heartrate at each path point"
     )
