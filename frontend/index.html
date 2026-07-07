@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>GhostRun 3D — Race Visualization</title>
+  <meta name="description"
+        content="Cinematic 3D hyperlapse race visualization — your run vs. a pace ghost." />
+
+  <!-- Mapbox GL JS -->
+  <link href="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.css"
+        rel="stylesheet" />
+  <script src="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.js"></script>
+
+  <!-- deck.gl (full bundle including TripsLayer + MapboxOverlay) -->
+  <script src="https://unpkg.com/deck.gl@9.1.0/dist.min.js"></script>
+
+  <!-- App styles -->
+  <link href="style.css" rel="stylesheet" />
+</head>
+
+<body>
+  <!-- ── Map container ─────────────────────────────────────── -->
+  <div id="map"></div>
+
+  <!-- ── HUD: Top-left — Timer ─────────────────────────────── -->
+  <div id="hud-top-left" class="hud-panel">
+    <span class="hud-label">Elapsed</span>
+    <span id="hud-timer" class="hud-timer">0:00</span>
+  </div>
+
+  <!-- ── HUD: Top-right — Heart rate + Pace ────────────────── -->
+  <div id="hud-top-right">
+    <div class="hud-panel hud-stat-card">
+      <span class="hud-label">Heart Rate</span>
+      <span id="hud-hr-value"
+            class="hud-stat-value hud-hr-value">--</span>
+      <span class="hud-stat-unit">bpm</span>
+    </div>
+    <div class="hud-panel hud-stat-card">
+      <span class="hud-label">Pace</span>
+      <span id="hud-pace-value" class="hud-stat-value">--</span>
+      <span class="hud-stat-unit">/km</span>
+    </div>
+  </div>
+
+  <!-- ── HUD: Bottom — Progress + Gap ──────────────────────── -->
+  <div id="hud-bottom" class="hud-panel">
+    <div class="hud-gap-row">
+      <span id="hud-gap" class="hud-gap-text hud-gap-ahead">
+        Starting...
+      </span>
+      <span id="hud-distance" class="hud-distance-text">
+        0.00 / 0.0 km
+      </span>
+    </div>
+
+    <div class="hud-progress-track">
+      <div id="progress-runner" class="hud-progress-runner"
+           style="width: 0%"></div>
+      <div id="progress-ghost" class="hud-progress-ghost"
+           style="left: 0%"></div>
+    </div>
+
+    <div class="hud-legend">
+      <div class="hud-legend-item">
+        <div class="hud-legend-dot hud-legend-dot--runner"></div>
+        <span>You</span>
+      </div>
+      <div class="hud-legend-item">
+        <div class="hud-legend-dot hud-legend-dot--ghost"></div>
+        <span>Pace Ghost</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Loading overlay ───────────────────────────────────── -->
+  <div id="loading-overlay">
+    <span class="loading-title">GhostRun 3D</span>
+    <div class="loading-spinner"></div>
+  </div>
+
+  <!-- ── App script (deferred so DOM is ready) ─────────────── -->
+  <script src="js/main.js" defer></script>
+</body>
+</html>

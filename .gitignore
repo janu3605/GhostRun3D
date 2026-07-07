@@ -1,0 +1,12 @@
+# GhostRun 3D
+*.pyc
+__pycache__/
+.env
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+node_modules/
+.DS_Store
+*.mp4
