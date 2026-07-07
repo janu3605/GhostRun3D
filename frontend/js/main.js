@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════
    GhostRun 3D — Canvas Renderer (main.js)
 
-   Orchestrates Mapbox GL JS (3D terrain) + deck.gl (TripsLayer)
+   Orchestrates MapLibre GL JS (3D terrain) + deck.gl (TripsLayer)
    to animate a race between an actual runner and a pace ghost.
 
    Data flow:
@@ -15,12 +15,12 @@
 // ── Configuration ──────────────────────────────────────────────────
 
 const CONFIG = {
-  // ** IMPORTANT: Replace with your Mapbox token **
-  // Get one at https://account.mapbox.com/access-tokens/
-  MAPBOX_TOKEN: window.__MAPBOX_TOKEN__ || 'YOUR_MAPBOX_TOKEN_HERE',
+  // ** IMPORTANT: Replace with your MapTiler API key **
+  // Get one (free, no credit card) at https://cloud.maptiler.com/account/keys/
+  MAPTILER_KEY: window.__MAPTILER_KEY__ || '46Gb0gsD2goY285kBCh7',
 
-  // Map style
-  MAP_STYLE: 'mapbox://styles/mapbox/dark-v11',
+  // Map style (MapTiler dark theme — similar to Mapbox dark-v11)
+  MAP_STYLE_TEMPLATE: 'https://api.maptiler.com/maps/dataviz-dark/style.json?key=',
 
   // Terrain
   TERRAIN_EXAGGERATION: 1.5,
@@ -604,14 +604,14 @@ async function init() {
     const raceData = await loadRaceData();
     console.log('[GhostRun] Race data loaded:', raceData.meta);
 
-    // 2. Initialize Mapbox
-    mapboxgl.accessToken = CONFIG.MAPBOX_TOKEN;
+    // 2. Initialize MapLibre with MapTiler tiles
+    const mapStyle = CONFIG.MAP_STYLE_TEMPLATE + CONFIG.MAPTILER_KEY;
 
     const startCenter = raceData.path[0]; // [lng, lat]
 
-    const map = new mapboxgl.Map({
+    const map = new maplibregl.Map({
       container: 'map',
-      style: CONFIG.MAP_STYLE,
+      style: mapStyle,
       center: startCenter,
       zoom: CONFIG.INITIAL_ZOOM,
       pitch: CONFIG.INITIAL_PITCH,
@@ -626,19 +626,18 @@ async function init() {
       map.on('error', reject);
     });
 
-    // 3. Enable 3D terrain
-    map.addSource('mapbox-dem', {
+    // 3. Enable 3D terrain (MapTiler terrain RGB tiles)
+    map.addSource('maptiler-dem', {
       type: 'raster-dem',
-      url: 'mapbox://mapbox.mapbox-terrain-dem-v1',
-      tileSize: 512,
-      maxzoom: 14,
+      url: `https://api.maptiler.com/tiles/terrain-rgb-v2/tiles.json?key=${CONFIG.MAPTILER_KEY}`,
+      tileSize: 256,
     });
     map.setTerrain({
-      source: 'mapbox-dem',
+      source: 'maptiler-dem',
       exaggeration: CONFIG.TERRAIN_EXAGGERATION,
     });
 
-    // 4. Add atmospheric sky layer
+    // 4. Add atmospheric sky layer (MapLibre sky spec)
     map.addLayer({
       id: 'sky',
       type: 'sky',
@@ -671,17 +670,70 @@ async function init() {
       pause: () => { animator.isPlaying = false; },
       getRaceDuration: () => raceData.meta.race_duration_s,
       getPlaybackSpeed: () => animator.playbackSpeed,
+      isReady: false,
+
+      /**
+       * Wait for MapLibre + deck.gl to finish rendering the current frame.
+       * Called by Puppeteer after each seekTo() before taking a screenshot.
+       */
+      waitForRender: () => {
+        return new Promise(resolve => {
+          // First rAF: deck.gl processes the layer update
+          requestAnimationFrame(() => {
+            // Check MapLibre tiles
+            const checkTiles = () => {
+              if (map.areTilesLoaded() && !map.isMoving()) {
+                // Second rAF: ensure composite is flushed to canvas
+                requestAnimationFrame(resolve);
+              } else {
+                setTimeout(checkTiles, 50);
+              }
+            };
+            checkTiles();
+          });
+        });
+      },
     };
 
-    // 7. Start animation after a brief settling delay
-    setTimeout(() => {
+    // 7. Start mode: capture (headless) or interactive (browser)
+    if (window.__CAPTURE_MODE__) {
+      // ── Capture mode ────────────────────────────────────────
+      // Puppeteer drives the timeline via seekTo() + waitForRender().
+      // We just need to wait for the initial map tiles to fully load.
       loadingOverlay.classList.add('hidden');
-      animator.start();
-      console.log(
-        `[GhostRun] Animation started: ${raceData.meta.race_duration_s}s race ` +
-        `at ${animator.playbackSpeed.toFixed(1)}x speed`,
-      );
-    }, 1500);
+
+      // Wait for initial terrain + base tiles
+      await new Promise(resolve => {
+        const check = () => {
+          if (map.isStyleLoaded() && map.areTilesLoaded()) {
+            resolve();
+          } else {
+            setTimeout(check, 200);
+          }
+        };
+        // Give Mapbox a moment to start requesting tiles
+        setTimeout(check, 1000);
+      });
+
+      // Render the first frame so the scene isn't blank
+      animator.seekTo(0);
+      await window.__ghostrun.waitForRender();
+
+      window.__ghostrun.isReady = true;
+      console.log('[GhostRun] CAPTURE_READY');
+
+    } else {
+      // ── Interactive mode ────────────────────────────────────
+      setTimeout(() => {
+        loadingOverlay.classList.add('hidden');
+        window.__ghostrun.isReady = true;
+        animator.start();
+        console.log(
+          `[GhostRun] Animation started: ${raceData.meta.race_duration_s}s race ` +
+          `at ${animator.playbackSpeed.toFixed(1)}x speed`,
+        );
+      }, 1500);
+    }
 
   } catch (err) {
     console.error('[GhostRun] Initialization failed:', err);
@@ -696,3 +748,4 @@ if (document.readyState === 'loading') {
 } else {
   init();
 }
+

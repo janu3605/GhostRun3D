@@ -60,9 +60,11 @@ html, body {
   height: 100%;
 }
 
-/* Hide Mapbox UI controls for clean video capture */
+/* Hide map UI controls for clean video capture */
 .mapboxgl-ctrl-bottom-left,
-.mapboxgl-ctrl-bottom-right {
+.mapboxgl-ctrl-bottom-right,
+.maplibregl-ctrl-bottom-left,
+.maplibregl-ctrl-bottom-right {
   display: none !important;
 }
 

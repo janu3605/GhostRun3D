@@ -1,0 +1,18 @@
+{
+  "name": "ghostrun-video-pipeline",
+  "version": "0.1.0",
+  "description": "Headless video capture pipeline for GhostRun 3D — Puppeteer + FFmpeg",
+  "main": "capture.js",
+  "scripts": {
+    "capture": "node capture.js",
+    "capture:preview": "node capture.js --width 960 --height 540 --fps 24 --preset fast --crf 23"
+  },
+  "keywords": ["ghostrun", "puppeteer", "ffmpeg", "video-capture"],
+  "private": true,
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "puppeteer": "^24.0.0"
+  }
+}

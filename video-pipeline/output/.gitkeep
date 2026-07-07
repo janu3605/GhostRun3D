@@ -1,0 +1,4 @@
+/* keep output directory tracked but ignore generated videos */
+*.mp4
+*.webm
+!.gitkeep
